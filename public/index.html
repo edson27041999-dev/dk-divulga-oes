@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DK Divulgações</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>DK Divulgações</h1>
+    <p>Escreva a divulgação da sua loja, peça ajuda à IA e gere o áudio em MP3.</p>
+  </header>
+
+  <main>
+    <section class="panel" id="chat-panel">
+      <h2>1. Texto da divulgação</h2>
+
+      <details class="settings" open>
+        <summary>Assistente de IA (texto)</summary>
+        <label>Provedor
+          <select id="chat-provider">
+            <option value="anthropic">Claude (Anthropic)</option>
+            <option value="openai">GPT (OpenAI)</option>
+            <option value="gemini">Gemini (Google)</option>
+            <option value="compatible">Outro compatível com OpenAI (OpenRouter, DeepSeek, Groq, Ollama)</option>
+          </select>
+        </label>
+        <label>Modelo
+          <input id="chat-model" type="text" placeholder="ex.: claude-opus-5-5">
+        </label>
+        <label id="chat-baseurl-row" hidden>Endereço da API (base URL)
+          <input id="chat-baseurl" type="url" placeholder="ex.: https://openrouter.ai/api/v1">
+        </label>
+        <label>Chave de API
+          <input id="chat-key" type="password" autocomplete="off" placeholder="Cole sua chave aqui">
+        </label>
+      </details>
+
+      <div id="messages" aria-live="polite"></div>
+
+      <form id="chat-form">
+        <textarea id="chat-input" rows="3" placeholder="Ex.: Promoção de sábado na DK, tênis a partir de 99 reais, rua das Flores 120. Deixe animado para carro de som."></textarea>
+        <div class="row">
+          <button type="submit" id="chat-send">Pedir ajuda à IA</button>
+          <button type="button" id="use-raw" class="secondary">Usar meu texto sem IA</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" id="audio-panel">
+      <h2>2. Áudio em MP3</h2>
+
+      <details class="settings" open>
+        <summary>Voz</summary>
+        <label>Provedor de voz
+          <select id="tts-provider">
+            <option value="elevenlabs">ElevenLabs (vozes mais humanas)</option>
+            <option value="google">Google Cloud Text-to-Speech</option>
+            <option value="openai">OpenAI</option>
+          </select>
+        </label>
+        <label>Modelo de voz
+          <input id="tts-model" type="text">
+        </label>
+        <label>Chave de API
+          <input id="tts-key" type="password" autocomplete="off" placeholder="Cole sua chave aqui">
+        </label>
+        <label>Voz
+          <span class="row">
+            <select id="tts-voice"></select>
+            <button type="button" id="load-voices" class="secondary">Carregar vozes</button>
+          </span>
+        </label>
+        <label id="tts-instructions-row">Estilo da locução (opcional)
+          <input id="tts-instructions" type="text" placeholder="ex.: locutor animado de carro de som, sotaque brasileiro">
+        </label>
+        <p class="hint" id="tts-hint"></p>
+      </details>
+
+      <label>Texto que vai virar áudio
+        <textarea id="tts-text" rows="8" placeholder="O texto final aparece aqui. Você pode editar antes de gerar."></textarea>
+      </label>
+      <p class="hint"><span id="char-count">0</span> caracteres</p>
+
+      <button type="button" id="tts-generate">Gerar MP3</button>
+
+      <div id="audio-result" hidden>
+        <audio id="player" controls></audio>
+        <a id="download" class="button" download="divulgacao.mp3">Baixar MP3</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <label class="inline"><input type="checkbox" id="remember"> Lembrar configurações e chaves neste navegador</label>
+    <p class="hint">As chaves só são usadas para falar com o provedor e não ficam salvas no servidor.</p>
+  </footer>
+
+  <p id="toast" role="status" hidden></p>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
