@@ -1,0 +1,8 @@
+{
+  "appId": "br.com.dkdivulgacoes.app",
+  "appName": "DK Divulgações",
+  "webDir": "public",
+  "android": {
+    "allowMixedContent": false
+  }
+}

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>DK Divulgações</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -88,13 +88,14 @@
       <div id="audio-result" hidden>
         <audio id="player" controls></audio>
         <a id="download" class="button" download="divulgacao.mp3">Baixar MP3</a>
+        <button type="button" id="share" hidden>Compartilhar ou salvar MP3</button>
       </div>
     </section>
   </main>
 
   <footer>
     <label class="inline"><input type="checkbox" id="remember"> Lembrar configurações e chaves neste navegador</label>
-    <p class="hint">As chaves só são usadas para falar com o provedor e não ficam salvas no servidor.</p>
+    <p class="hint">As chaves só são usadas para falar com o provedor de IA e não são enviadas a nenhum outro lugar.</p>
   </footer>
 
   <p id="toast" role="status" hidden></p>
