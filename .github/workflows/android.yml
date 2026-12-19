@@ -1,0 +1,102 @@
+# Compila o app Android.
+# - Sempre gera o APK de teste (debug), que pode ser instalado direto no celular.
+# - Se os secrets da chave de release existirem, também gera o APK e o AAB de release assinados.
+#
+# Secrets (Settings > Secrets and variables > Actions), todos opcionais por enquanto:
+#   ANDROID_KEYSTORE_BASE64    arquivo .jks convertido em base64
+#   ANDROID_KEYSTORE_PASSWORD  senha do arquivo .jks
+#   ANDROID_KEY_ALIAS          apelido (alias) da chave
+#   ANDROID_KEY_PASSWORD       senha da chave (se vazio, usa a senha do .jks)
+
+name: Android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+      HAS_RELEASE_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-37"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Copiar a página para o projeto Android
+        run: npx cap sync android
+
+      - name: Gerar APK de teste (debug)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Publicar APK de teste
+        uses: actions/upload-artifact@v7
+        with:
+          name: dk-divulgacoes-debug-${{ env.VERSION_NAME }}
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Decodificar a chave de release
+        if: env.HAS_RELEASE_KEY == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Gerar APK e AAB de release assinados
+        if: env.HAS_RELEASE_KEY == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Publicar release
+        if: env.HAS_RELEASE_KEY == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dk-divulgacoes-release-${{ env.VERSION_NAME }}
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Apagar a chave do runner
+        if: always() && env.HAS_RELEASE_KEY == 'true'
+        run: rm -f "$RUNNER_TEMP/release.jks"

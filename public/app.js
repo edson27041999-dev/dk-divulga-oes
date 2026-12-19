@@ -1,5 +1,7 @@
 // Lógica da página do DK Divulgações.
 
+import { chat, synthesize, listVoices } from "./providers.js";
+
 const $ = (id) => document.getElementById(id);
 
 // Modelos sugeridos ao trocar de provedor (o usuário pode digitar outro).
@@ -104,20 +106,6 @@ function addOption(select, value, label, selected = false) {
 
 // ---------- Utilidades ----------
 
-async function postJSON(url, body) {
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) {
-    let message = `Erro ${r.status}`;
-    try { message = (await r.json()).error ?? message; } catch { /* ignora */ }
-    throw new Error(message);
-  }
-  return r;
-}
-
 let toastTimer;
 function toast(text) {
   const el = $("toast");
@@ -195,14 +183,13 @@ async function sendChat(event) {
   const button = $("chat-send");
   setBusy(button, true, "Pensando...");
   try {
-    const r = await postJSON("/api/chat", {
+    const reply = await chat({
       provider: $("chat-provider").value,
       model: $("chat-model").value.trim(),
       baseURL: $("chat-baseurl").value.trim(),
       apiKey: $("chat-key").value.trim(),
       messages: history,
     });
-    const { reply } = await r.json();
     history.push({ role: "assistant", content: reply });
     renderMessage("assistant", reply);
   } catch (err) {
@@ -221,11 +208,10 @@ async function loadVoices(preferred) {
   const button = $("load-voices");
   setBusy(button, true, "Carregando...");
   try {
-    const r = await postJSON("/api/voices", {
+    const voices = await listVoices({
       provider: $("tts-provider").value,
       apiKey: $("tts-key").value.trim(),
     });
-    const { voices } = await r.json();
     select.innerHTML = "";
     voices.forEach((v) => addOption(select, v.id, v.name, v.id === preferred));
     if (!voices.length) addOption(select, "", "Nenhuma voz encontrada");
@@ -236,7 +222,12 @@ async function loadVoices(preferred) {
   }
 }
 
-let currentUrl;
+let lastAudio = null; // { base64, fileName }
+
+function audioFileName() {
+  return `divulgacao-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.mp3`;
+}
+
 async function generateAudio() {
   const text = $("tts-text").value.trim();
   if (!text) { toast("Escreva ou escolha um texto primeiro."); return; }
@@ -244,7 +235,7 @@ async function generateAudio() {
   const button = $("tts-generate");
   setBusy(button, true, "Gerando áudio...");
   try {
-    const r = await postJSON("/api/tts", {
+    const base64 = await synthesize({
       provider: $("tts-provider").value,
       model: $("tts-model").value.trim(),
       apiKey: $("tts-key").value.trim(),
@@ -252,18 +243,33 @@ async function generateAudio() {
       instructions: $("tts-instructions").value.trim(),
       text,
     });
-    const blob = await r.blob();
-    if (currentUrl) URL.revokeObjectURL(currentUrl);
-    currentUrl = URL.createObjectURL(blob);
-    $("player").src = currentUrl;
-    $("download").href = currentUrl;
-    $("download").download = `divulgacao-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.mp3`;
+    lastAudio = { base64, fileName: audioFileName() };
+    const dataUrl = `data:audio/mpeg;base64,${base64}`;
+    $("player").src = dataUrl;
+    $("download").href = dataUrl;
+    $("download").download = lastAudio.fileName;
     $("audio-result").hidden = false;
     $("player").play().catch(() => {});
   } catch (err) {
     toast(err.message);
   } finally {
     setBusy(button, false);
+  }
+}
+
+// No celular: grava o MP3 e abre a tela de compartilhar (WhatsApp, Drive, Arquivos...).
+async function shareAudio() {
+  if (!lastAudio) return;
+  const { Filesystem, Share } = window.Capacitor.Plugins;
+  try {
+    const { uri } = await Filesystem.writeFile({
+      path: lastAudio.fileName,
+      data: lastAudio.base64,
+      directory: "CACHE",
+    });
+    await Share.share({ title: "Divulgação em áudio", files: [uri], dialogTitle: "Enviar ou salvar o MP3" });
+  } catch (err) {
+    if (!/cancel/i.test(err?.message ?? "")) toast(`Não foi possível compartilhar: ${err.message}`);
   }
 }
 
@@ -285,6 +291,13 @@ $("tts-key").addEventListener("change", saveConfig);
 $("remember").addEventListener("change", saveConfig);
 $("load-voices").addEventListener("click", () => loadVoices($("tts-voice").value));
 $("tts-generate").addEventListener("click", generateAudio);
+$("share").addEventListener("click", shareAudio);
+
+// No app Android o botão de baixar não funciona; mostramos o de compartilhar.
+if (window.Capacitor?.isNativePlatform?.()) {
+  $("download").hidden = true;
+  $("share").hidden = false;
+}
 $("tts-text").addEventListener("input", updateCount);
 
 loadConfig();

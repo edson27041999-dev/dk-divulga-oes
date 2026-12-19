@@ -16,7 +16,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; padding: 24px; }
+body { margin: 0; padding: 24px; padding-top: max(24px, env(safe-area-inset-top)); }
 header, main, footer { max-width: 1200px; margin: 0 auto; }
 header h1 { margin: 0 0 4px; font-size: 1.6rem; }
 header p { margin: 0 0 20px; color: var(--muted); }
@@ -95,7 +95,7 @@ button:disabled { opacity: 0.55; cursor: wait; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
 #audio-result { display: flex; flex-direction: column; gap: 10px; }
 #audio-result audio { width: 100%; }
-#audio-result .button { align-self: flex-start; }
+#audio-result .button, #audio-result button { align-self: flex-start; }
 
 footer { margin-top: 20px; display: flex; flex-direction: column; gap: 4px; }
 
